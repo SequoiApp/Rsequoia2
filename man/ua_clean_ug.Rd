@@ -4,7 +4,7 @@
 \alias{ua_clean_ug}
 \title{Clean management units (UG) by correcting minor inconsistencies in the \emph{UA} sf object}
 \usage{
-ua_clean_ug(ua, atol = 0.5, rtol = 0.1, verbose = FALSE)
+ua_clean_ug(ua, atol = 0.2, rtol = 0.1, verbose = FALSE)
 }
 \arguments{
 \item{ua}{\code{sf} object containing analysis units;
