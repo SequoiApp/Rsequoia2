@@ -56,7 +56,7 @@ ua_to_ua <- function(ua, parca, verbose = TRUE, check = interactive()) {
     )
   }
 
-  ua <- ua_clean_ug(ua)
+  ua <- ua_clean_ug(ua, verbose = verbose)
 
   if (!ua_check_ug(ua, verbose = verbose)) {
     cli::cli_abort(

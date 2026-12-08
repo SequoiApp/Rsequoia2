@@ -4,7 +4,7 @@
 \alias{ua_clean_ug}
 \title{Clean management units (UG) by correcting minor inconsistencies in the \emph{UA} sf object}
 \usage{
-ua_clean_ug(ua, atol = 0.5, rtol = 0.1)
+ua_clean_ug(ua, atol = 0.5, rtol = 0.1, verbose = FALSE)
 }
 \arguments{
 \item{ua}{\code{sf} object containing analysis units;
@@ -13,6 +13,8 @@ with at least the UG identifier field and relevant attribute fields.}
 \item{atol}{Absolute tolerance for surface correction (default 0.50 ha).}
 
 \item{rtol}{Relative tolerance for surface correction within a UG (default 0.10).}
+
+\item{verbose}{\code{logical}; If \code{TRUE}, display progress and informational messages.}
 }
 \value{
 An \code{sf} object identical to \code{ua}, with minor inconsistent lines

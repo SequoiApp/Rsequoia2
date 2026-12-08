@@ -142,6 +142,7 @@ ua_check_ug <- function(ua, verbose = TRUE) {
 #'   with at least the UG identifier field and relevant attribute fields.
 #' @param atol Absolute tolerance for surface correction (default 0.50 ha).
 #' @param rtol Relative tolerance for surface correction within a UG (default 0.10).
+#' @param verbose `logical`; If `TRUE`, display progress and informational messages.
 #'
 #' @return An `sf` object identical to `ua`, with minor inconsistent lines
 #'   corrected and an additional logical column `ug_valid` indicating UG
@@ -157,10 +158,11 @@ ua_check_ug <- function(ua, verbose = TRUE) {
 #'   }
 #'
 #' @export
-ua_clean_ug <- function(ua, atol = 0.50, rtol = 0.10){
+ua_clean_ug <- function(ua, atol = 0.20, rtol = 0.10, verbose = FALSE) {
 
   ug <- seq_field("mgmt_code")$name
   surf <- seq_field("cor_area")$name
+  idu <- seq_field("idu")$name
   desc <- intersect(seq_desc_fields(), names(ua))
 
   cleaned <- by(ua, ua[[ug]], function(df) {
@@ -175,9 +177,26 @@ ua_clean_ug <- function(ua, atol = 0.50, rtol = 0.10){
     main_row <- match(main_id, desc_id)
 
     # Rows that should be corrected
-    to_fix <- (s <= atol) | (s <= rtol * max(s_by_desc))
+    to_fix <- (s <= atol | s <= rtol * max(s_by_desc)) &
+      desc_id != main_id
 
-    df[to_fix, desc] <- sf::st_drop_geometry(df[main_row, desc])
+    if (!any(to_fix)) {
+      return(df)
+    }
+
+    if (verbose) {
+      changed <- desc[vapply(df_no_geom[desc], function(x) {
+        any(!x[to_fix] %in% x[main_row])
+      }, logical(1))]
+      parfor <- df[[ug]][1]
+      idu <- unique(df[[idu]][to_fix])
+
+      cli::cli_alert_info(
+        "PARFOR {.val {parfor}} - IDU {.val {idu}}: {.field {changed}} auto-corrected."
+      )
+    }
+
+    df[to_fix, desc] <- df_no_geom[main_row, desc]
 
     return(df)
   })
