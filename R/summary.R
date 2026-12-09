@@ -58,7 +58,7 @@ seq_summary <- function(dirname = ".", verbose = TRUE) {
     )
   }
 
-  pf <- ua_to_pf(ua)
+  sspf <- ua_to_sspf(ua)
   ua_dgd <- ua[ua[[is_dgd]] %in% TRUE, , drop = FALSE]
 
   # TABLE BUILDERS ----
@@ -98,10 +98,10 @@ seq_summary <- function(dirname = ".", verbose = TRUE) {
     carhab = function() build_summary_carhab(ua_dgd, dirname),
     pedo = function() build_summary_pedo(ua_dgd, dirname),
     road = function() build_summary_road(ua_dgd, dirname),
-    mnt = function() build_summary_mnt(pf, dirname),
-    mnh = function() build_summary_mnh(pf, dirname),
-    expo = function() build_summary_expo(pf, dirname),
-    pente = function() build_summary_pente(pf, dirname)
+    mnt = function() build_summary_mnt(sspf, dirname),
+    mnh = function() build_summary_mnh(sspf, dirname),
+    expo = function() build_summary_expo(sspf, dirname),
+    pente = function() build_summary_pente(sspf, dirname)
   )
 
   # BUILD + WRITE ON THE FLY ----
