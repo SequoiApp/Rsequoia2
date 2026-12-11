@@ -104,18 +104,17 @@ download_climate <- function(
 #'
 #' @description
 #' Downloads and reads the French climate typology raster, then crops and masks
-#' it to a buffered area around `x`.
-#'
-#' The raster contains nine climate classification categories and is returned
-#' with their corresponding labels.
+#' it to a buffered area around `x`. The resulting raster is converted to
+#' polygons, clipped to `x`, and enriched with climate labels and colors.
 #'
 #' @inheritParams download_climate
 #' @param x `sf` or `sfc`; Area used to extract climate classification.
 #' @param buffer `numeric`; Buffer distance, in meters, applied around `x`
 #'   before raster extraction. Default is `100`.
 #'
-#' @return A `SpatRaster` containing the climate classification clipped to
-#' the buffered area around `x`, with categorical labels.
+#' @return An `sf` object containing climate classification polygons with
+#'   `code`, `label` and `hex_color` attributes, or `NULL` if no climate
+#'   features intersect `x`.
 #'
 #' @export
 get_climate <- function(
@@ -138,12 +137,14 @@ get_climate <- function(
     sf::st_make_valid()
 
   x_clean <- x_clean[!sf::st_is_empty(x_clean)]
+
   if (length(x_clean) == 0) {
     cli::cli_abort("{.arg x} has no valid geometry after cleaning.")
   }
 
   point_or_line <- sf::st_dimension(x_clean) < 2
   has_point_or_line <- any(point_or_line)
+
   if (buffer == 0 && has_point_or_line) {
     cli::cli_abort(c(
       "x" = "{.arg buffer} must be positive for points and lines.",
@@ -151,6 +152,7 @@ get_climate <- function(
     ))
   }
 
+  # --- Create buffered extent ---
   x_env <- x_clean |>
     sf::st_buffer(buffer) |>
     sf::st_union() |>
@@ -158,6 +160,7 @@ get_climate <- function(
     sf::st_cast("POLYGON", warn = FALSE)
 
   x_env <- x_env[!sf::st_is_empty(x_env)]
+
   if (length(x_env) == 0) {
     cli::cli_abort("{.arg x} has no valid polygon geometry after buffering.")
   }
@@ -180,7 +183,13 @@ get_climate <- function(
   }
 
   # --- Check spatial overlap ---
-  has_no_overlap <- is.null(terra::intersect(terra::ext(metropole), terra::ext(vector)))
+  has_no_overlap <- is.null(
+    terra::intersect(
+      terra::ext(metropole),
+      terra::ext(vector)
+    )
+  )
+
   if (has_no_overlap) {
     cli::cli_abort(
       "Input geometry does not overlap the climate raster."
@@ -193,34 +202,35 @@ get_climate <- function(
   }
 
   vector <- terra::project(vector, metropole)
-  raster <- terra::crop(metropole, vector, snap="out", mask = TRUE)
 
-  # --- Apply categorical labels ---
-  raster <- terra::as.factor(raster)
-
-  levels(raster) <- list(
-    data.frame(
-      value = 1:9,
-      label = c(
-        "climat de montagne",
-        "climat semi-continental",
-        "climat oc\u00E9anique d\u00E9grad\u00E9",
-        "climat oc\u00E9anique alt\u00E9r\u00E9",
-        "climat oc\u00E9anique",
-        "climat m\u00E9diterran\u00E9en alt\u00E9r\u00E9",
-        "climat du bassin du Sud-Ouest",
-        "climat m\u00E9diterran\u00E9en",
-        "non class\u00E9"
-      )
-    )
+  raster <- terra::crop(
+    metropole,
+    vector,
+    snap = "out",
+    mask = TRUE
   )
+
+  # --- Transform climate raster to polygons ---
+  climate <- .climate_transformer(
+    x = x,
+    climate = raster
+  )
+
+  if (is.null(climate)) {
+    if (verbose) {
+      cli::cli_alert_warning("No climate found.")
+    }
+
+    return(NULL)
+  }
 
   if (verbose) {
     cli::cli_alert_success("Climate classification extracted!")
   }
 
-  return(raster)
+  return(climate)
 }
+
 
 #' @title Clip climate data to an area
 #'
@@ -256,7 +266,36 @@ get_climate <- function(
     cli::cli_abort("Climate raster must be a {.cls SpatRaster}.")
   }
 
+  # --- Define climate typology ---
+  climate_types <- data.frame(
+    code = 1:9,
+    label = c(
+      "Climat de montagne",
+      "Climat semi-continental",
+      "Climat oc\u00E9anique d\u00E9grad\u00E9",
+      "Climat oc\u00E9anique alt\u00E9r\u00E9",
+      "Climat oc\u00E9anique",
+      "Climat m\u00E9diterran\u00E9en alt\u00E9r\u00E9",
+      "Climat du bassin du Sud-Ouest",
+      "Climat m\u00E9diterran\u00E9en",
+      "non class\u00E9"
+    ),
+    hex_color = c(
+      "#10469B",
+      "#32BCE5",
+      "#A9E2F0",
+      "#60B69B",
+      "#299B35",
+      "#B4D000",
+      "#FF9900",
+      "#FF0000",
+      "#D9D9D9"
+    )
+  )
+
   # --- Vectorize climate ---
+  names(climate) <- "code"
+
   climate_sf <- terra::as.polygons(
     climate,
     dissolve = TRUE,
@@ -264,9 +303,26 @@ get_climate <- function(
   ) |>
     sf::st_as_sf()
 
-  if (!nrow(climate_sf) > 0 || !"label" %in% names(climate_sf)) {
+  if (!nrow(climate_sf) > 0 || !"code" %in% names(climate_sf)) {
     cli::cli_abort("Vectorization failed")
   }
+
+  climate_sf$code <- as.integer(climate_sf$code)
+
+  # --- Assign climate attributes ---
+  climate_index <- match(
+    climate_sf$code,
+    climate_types$code
+  )
+
+  if (anyNA(climate_index)) {
+    cli::cli_abort(
+      "Climate raster contains unknown classification codes."
+    )
+  }
+
+  climate_sf$label <- climate_types$label[climate_index]
+  climate_sf$hex_color <- climate_types$hex_color[climate_index]
 
   # --- Intersection ---
   climate_sf <- suppressWarnings(
@@ -275,9 +331,9 @@ get_climate <- function(
       sf::st_intersection(
         x |> sf::st_geometry() |> sf::st_union()
       ) |>
-      sf::st_collection_extract("POLYGON") |>
-      sf::st_cast("MULTIPOLYGON") |>
-      sf::st_cast("POLYGON")
+      sf::st_collection_extract("POLYGON") # |>
+      # sf::st_cast("MULTIPOLYGON") |>
+      # sf::st_cast("POLYGON")
   )
 
   if (!nrow(climate_sf)) {
@@ -324,11 +380,6 @@ get_climate <- function(
     cache = cache,
     overwrite = overwrite,
     verbose = verbose
-  )
-
-  climate <- .climate_transformer(
-    x = x,
-    climate = climate
   )
 
   if (is.null(climate)) {
