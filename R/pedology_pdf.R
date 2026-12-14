@@ -335,7 +335,8 @@ get_pedology_pdf <- function(
 
   pattern <- paste0(
     "^", word,
-    "(?:\\s+", word, ")*"
+    "(?:\\s+", word, ")*(?:\\s+-\\s+", word,
+    "(?:\\s+", word, ")*)?"
   )
 
   res$type_sol <- vapply(
