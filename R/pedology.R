@@ -31,7 +31,7 @@ get_pedology <- function(x) {
   # retrieve toponymic point
   pedology <- happign::get_wfs(
     x,
-    "INRA.CARTE.SOLS:geoportail_vf",
+    "INRAE_CARTE-SOLS:sols_dominants_france_metropolitaine",
     predicate = happign::intersects(),
     verbose = FALSE)
 
@@ -44,80 +44,141 @@ get_pedology <- function(x) {
   return(invisible(pedology))
 }
 
+
 #' Download pedology PDF reports from INRA soil maps
 #'
 #' Downloads pedological PDF documents associated with UCS identifiers
-#' from the INRA soil map repository.
+#' from the GISSOL repository using their download tokens.
 #'
-#' @param id_ucs `character` used to identify pedology reports.
-#'   It can be got by using `get_pedology()$id_ucs`.
+#' @param token_ucs `character`; Unique download tokens associated with
+#'   UCS identifiers. Tokens can be obtained from `get_pedology()`.
 #' @param dirname `character`; Output directory for downloaded PDF files.
 #' @param verbose `logical`; If `TRUE`, display progress and informational
 #'   messages.
 #'
 #' @return
-#' Invisibly returns the normalized path to `out_dir`. Returns
-#' `NULL` invisibly if no valid `id_ucs` is found.
+#' Invisibly returns a named character vector containing the paths to
+#' successfully downloaded PDF files, named after their filenames
+#' without extensions. Returns an empty character vector if all
+#' downloads fail.
 #'
 #' @details
-#' The function needs unique UCS identifiers typically got from the `id_ucs`
-#' field of `pedology`, builds download URLs pointing to the INRA
-#' soil map repository, and downloads the corresponding PDF documents.
+#' The function constructs download URLs by appending each token to the
+#' GISSOL download endpoint (`https://downloads.gissol.fr/d/`).
 #'
-#' Existing files are skipped unless `overwrite = TRUE`. All user
-#' feedback is handled via the `cli` package and can be silenced by
-#' setting `verbose = FALSE`.
+#' The filename is extracted from the HTTP `Content-Disposition` header
+#' returned by the server. Downloaded files are saved in `dirname` using
+#' their original filenames.
+#'
+#' Existing files with matching names are overwritten. Failed downloads
+#' generate warnings without interrupting the remaining downloads.
+#'
+#' All user feedback is handled via the `cli` package and can be silenced
+#' by setting `verbose = FALSE`.
 #'
 #' @seealso [get_pedology()]
 #'
 #' @export
 get_pedology_pdf <- function(
-    id_ucs,
+    token_ucs,
     dirname,
     verbose = TRUE
-) {
+){
 
-  id_ucs <- unique(id_ucs)
+  # --- Validate arguments ---
+  token_ucs <- unique(token_ucs)
 
-  if (!length(id_ucs)) {
-    cli::cli_abort("{.arg id_ucs} must be a non-empty vector.")
+  if (!length(token_ucs)) {
+    cli::cli_abort("{.arg token_ucs} must be a non-empty vector.")
   }
 
-  if (anyNA(id_ucs)) {
-    cli::cli_abort("{.arg id_ucs} must not contain NA values.")
+  if (anyNA(token_ucs)) {
+    cli::cli_abort("{.arg token_ucs} must not contain NA values.")
   }
 
+  # --- Setup ---
   dir.create(dirname, recursive = TRUE, showWarnings = FALSE)
 
-  base_url <- "https://data.geopf.fr/annexes/ressources/INRA_carte_des_sols/INRA"
+  base_url <- "https://downloads.gissol.fr/d/"
 
-  paths <- c()
-  for (id in id_ucs) {
+  paths <- character()
 
-    filename <- sprintf("id_ucs_%s.pdf", id)
+  for (token in token_ucs) {
 
-    url <- file.path(base_url, filename)
-    filepath <- file.path(dirname, filename)
+    url <- paste0(base_url, token)
+    tmpfile <- tempfile(fileext = ".pdf")
 
     tryCatch(
       {
-        curl::curl_download(url, filepath, quiet = TRUE)
-        paths <- c(paths, setNames(filepath, tools::file_path_sans_ext(filename)))
-        if (verbose){
+
+        # --- Download ---
+        response <- curl::curl_fetch_disk(
+          url,
+          tmpfile,
+          handle = curl::new_handle(followlocation = TRUE)
+        )
+
+        if (response$status_code >= 400) {
+          stop("HTTP error: ", response$status_code)
+        }
+
+        # --- Extract filename ---
+        headers <- rawToChar(response$headers)
+
+        filename_match <- regmatches(
+          headers,
+          regexec(
+            'filename="([^"]+)"',
+            headers,
+            ignore.case = TRUE
+          )
+        )[[1]]
+
+        if (length(filename_match) < 2) {
+          stop("Unable to retrieve filename from HTTP headers.")
+        }
+
+        filename <- filename_match[2]
+
+        # --- Save file ---
+        filepath <- file.path(dirname, filename)
+
+        if (file.exists(filepath)) {
+          unlink(filepath)
+        }
+
+        if (!file.rename(tmpfile, filepath)) {
+          stop("Unable to move downloaded file.")
+        }
+
+        paths <- c(
+          paths,
+          setNames(filepath, tools::file_path_sans_ext(filename))
+        )
+
+        if (verbose) {
           cli::cli_alert("{.file {filename}} saved")
         }
+
       },
       error = function(e) {
-        if (verbose) {
-          cli::cli_alert_warning("Failed to download {.file {filename}}")
+
+        if (file.exists(tmpfile)) {
+          unlink(tmpfile)
         }
+
+        if (verbose) {
+          cli::cli_alert_warning(
+            "Failed to download token {.val {token}}: {conditionMessage(e)}"
+          )
+        }
+
       }
     )
   }
 
   return(invisible(paths))
 }
-
 
 #' Clip pedology data to an area
 #'
