@@ -514,7 +514,9 @@ summarize_pedolopgy_pdf <- function(
   intersected_pedology <- pedology |>
     sf::st_intersection(parca[, c(idu, cad_area)]) |>
     quiet() |>
-    ua_generate_area() |>
+    ua_generate_area(
+      verbose = FALSE
+    ) |>
     sf::st_drop_geometry()
 
   keeped_cols <- names(pedology)[-c(1, ncol(pedology))]
@@ -537,7 +539,7 @@ summarize_pedolopgy_pdf <- function(
       by = "id_ucs"
     )
 
-  result$surface <- result[[cor_area]] * (result$pourcnt / 100)
+  result[[cor_area]]<- result[[cor_area]] * (result$pourcnt / 100)
 
   return(result)
 }
