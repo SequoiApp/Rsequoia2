@@ -21,13 +21,12 @@ it already exists in \code{cache}.}
 \item{verbose}{\code{logical}; If \code{TRUE}, display progress and informational messages.}
 }
 \value{
-A \code{SpatRaster} containing the climate classification clipped to
-the buffered area around \code{x}, with categorical labels.
+An \code{sf} object containing climate classification polygons with
+\code{code}, \code{label} and \code{hex_color} attributes, or \code{NULL} if no climate
+features intersect \code{x}.
 }
 \description{
 Downloads and reads the French climate typology raster, then crops and masks
-it to a buffered area around \code{x}.
-
-The raster contains nine climate classification categories and is returned
-with their corresponding labels.
+it to a buffered area around \code{x}. The resulting raster is converted to
+polygons, clipped to \code{x}, and enriched with climate labels and colors.
 }
