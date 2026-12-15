@@ -40,6 +40,15 @@ parse_rp <- function(pdf){
   dep <- sub(".*departement\\s*:\\s*([0-9]{2}).*", "\\1", txt, ignore.case = T)
   com <- sub(".*commune\\s*:\\s*([0-9]{3}).*", "\\1", txt, ignore.case = T)
 
+  # Simplified RP (portrait layout, no rivoli / suf / revenue columns)
+  is_simple <- grepl("Releve de propriete simplifie", txt, ignore.case = TRUE)
+
+  # In the simplified layout the commune code/name is printed on the line
+  # above "Commune :", so the standard regex does not catch it
+  if (is_simple && !grepl("^[0-9]{3}$", com)) {
+    com <- sub("(?s)^.*?\\n\\s*([0-9]{3})\\s+[A-Z].*$", "\\1", txt, perl = TRUE)
+  }
+
   # Split into lines ----
   lines <- trimws(unlist(strsplit(txt, "\n", fixed = TRUE)))
   idx_non_bati <- which(grepl("non batie", lines))[1]
@@ -47,17 +56,42 @@ parse_rp <- function(pdf){
   lines <- lines[lines != ""]
 
   # differentiate between main and detail row ----
-  is_main <- \(x) grepl("^\\d{2}(?:\\s+([0-9]{3}))?\\s+[A-Za-z]{1,2}\\s+\\d+", x)
-  is_detail <- \(x) grepl("^[0-9A-Z]{3,4}\\s+[A-Z]{1,2}\\s+[A-Z]{1,2}", x)
+  if (is_simple) {
+    is_main <- \(x) grepl(.re_main_simple, x, perl = TRUE)
+    is_detail <- \(x) grepl(.re_detail_simple, x, perl = TRUE)
+    f_main <- parse_main_simple
+    f_detail <- parse_detail_simple
+  } else {
+    is_main <- \(x) grepl("^\\d{2}(?:\\s+([0-9]{3}))?\\s+[A-Za-z]{1,2}\\s+\\d+", x)
+    is_detail <- \(x) grepl("^[0-9A-Z]{3,4}\\s+[A-Z]{1,2}\\s+[A-Z]{1,2}", x)
+    f_main <- parse_main
+    f_detail <- parse_detail
+  }
 
   prf_df <- lapply(
     lines,
     \(x) {
-      if (is_main(x)) {parse_main(x)}
-      else if (is_detail(x)) {parse_detail(x)}
+      if (is_main(x)) {f_main(x)}
+      else if (is_detail(x)) {f_detail(x)}
       else {NULL}
     }
   )
+
+  # Warn about lines that look like a parcel row but could not be parsed,
+  # so that no parcel is silently dropped
+  if (is_simple) {
+    looks_like_parcel <- grepl(
+      "^[0-9]{2}(?:\\s+[0-9]{3})?\\s+[A-Z]{1,2}\\s+[0-9]+\\b|^[0-9]+\\s+[0-9]{2}\\b",
+      lines, perl = TRUE
+    )
+    unparsed <- lines[looks_like_parcel & vapply(prf_df, is.null, logical(1))]
+    if (length(unparsed) > 0) {
+      cli::cli_warn(c(
+        "!" = "{length(unparsed)} ligne{?s} non reconnue{?s} dans {.file {basename(pdf)}} (parcelles possiblement manquantes) :",
+        stats::setNames(unparsed, rep("*", length(unparsed)))
+      ))
+    }
+  }
 
   prf_df <- Filter(Negate(is.null), prf_df)
   df <- do.call(rbind, prf_df)
@@ -70,7 +104,18 @@ parse_rp <- function(pdf){
   }
 
   cols_to_fill <- c("prefix", "section", "numero", "lieu_dit")
-  df[cols_to_fill] <- lapply(df[cols_to_fill], fill_down)
+  if (is_simple) {
+    # Detail rows take the values of their own main row. A main row without
+    # lieu-dit keeps NA instead of inheriting the previous parcel's lieu-dit.
+    grp <- cumsum(df$type == "main")
+    main_rows <- which(df$type == "main")
+    has_main <- grp > 0
+    for (col in cols_to_fill) {
+      df[[col]][has_main] <- df[[col]][main_rows[grp[has_main]]]
+    }
+  } else {
+    df[cols_to_fill] <- lapply(df[cols_to_fill], fill_down)
+  }
 
   df$com <- pad_left(com, 3)
   df$insee <- paste0(pad_left(dep, 2), pad_left(com, 3))
@@ -232,3 +277,76 @@ parse_detail <- function(x) {
   return(df)
 }
 
+
+#' Main parcel regex for simplified RP (internal)
+#'
+#' Matches rows like `23 C 107 LE NANT 33 80 Taillis simples` or
+#' `22 C 133 LE NANT 1 30 45` (subdivided parcel, no nature).
+#' Groups: an, prefix, section, numero, lieu_dit, ha, a, ca, nature.
+#'
+#' @noRd
+.re_main_simple <- paste0(
+  "^([0-9]{2})",
+  "(?:\\s+([0-9]{3}))?",
+  "\\s+([A-Z]{1,2})",
+  "\\s+([0-9]{1,4})",
+  # lieu-dit is optional; it may start with number(s) (street number) but
+  # must contain a non-digit, so "1 33 80" is never read as a lieu-dit
+  "(?:\\s+((?:[0-9]+[A-Z]?\\s+)*[^0-9\\s].*?))?",
+  "(?:\\s+([0-9]{1,4}))?",
+  "\\s+([0-9]{2})\\s+([0-9]{2})",
+  "(?:\\s+([^0-9].*?))?\\s*$"
+)
+
+#' Detail parcel regex for simplified RP (internal)
+#'
+#' Matches rows like `21 32 Sapins ou sapiniere` or `1 15 71 Taillis simples`.
+#' Groups: ha, a, ca, nature.
+#'
+#' @noRd
+.re_detail_simple <- paste0(
+  "^(?:([0-9]{1,4})\\s+)?",
+  "([0-9]{2})\\s+([0-9]{2})",
+  "\\s+([^0-9].*?)\\s*$"
+)
+
+#' Build a parsed row with the same columns as parse_main()/parse_detail()
+#' @noRd
+simple_row <- function(an, prefix, section, numero, lieu_dit,
+                       ha, a, ca, nature, type) {
+  num <- \(v) if (is.na(v) || v == "") 0 else as.numeric(v)
+  data.frame(
+    an = an, prefix = prefix, section = section, numero = numero,
+    lieu_dit = lieu_dit, rivoli = NA_character_, fp = NA_character_,
+    s_par = NA_character_, gr = NA_character_, classe = NA_character_,
+    nature = if (is.na(nature) || nature == "") NA_character_ else nature,
+    contenance = num(ha) + num(a) * 0.01 + num(ca) * 0.0001,
+    type = type,
+    stringsAsFactors = FALSE
+  )
+}
+
+#' Parse a main parcel row of a simplified RP (internal)
+#' @noRd
+parse_main_simple <- function(x) {
+  rm <- regmatches(x, regexec(.re_main_simple, x, perl = TRUE))[[1]]
+  simple_row(
+    an = rm[2],
+    prefix = if (rm[3] == "") "000" else rm[3],
+    section = rm[4], numero = rm[5], lieu_dit = if (rm[6] == "") NA_character_ else trimws(rm[6]),
+    ha = rm[7], a = rm[8], ca = rm[9], nature = trimws(rm[10]),
+    type = "main"
+  )
+}
+
+#' Parse a detail (subdivision) row of a simplified RP (internal)
+#' @noRd
+parse_detail_simple <- function(x) {
+  rm <- regmatches(x, regexec(.re_detail_simple, x, perl = TRUE))[[1]]
+  simple_row(
+    an = NA_character_, prefix = NA_character_, section = NA_character_,
+    numero = NA_character_, lieu_dit = NA_character_,
+    ha = rm[2], a = rm[3], ca = rm[4], nature = trimws(rm[5]),
+    type = "detail"
+  )
+}
