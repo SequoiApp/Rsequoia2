@@ -197,24 +197,11 @@ get_climate <- function(
   }
 
   # --- Crop and mask ---
-  if (verbose) {
-    cli::cli_alert_info("Extracting climate classification...")
-  }
-
   vector <- terra::project(vector, metropole)
-
-  raster <- terra::crop(
-    metropole,
-    vector,
-    snap = "out",
-    mask = TRUE
-  )
+  raster <- terra::crop(metropole, vector, snap = "out", mask = TRUE)
 
   # --- Transform climate raster to polygons ---
-  climate <- .climate_transformer(
-    x = x,
-    climate = raster
-  )
+  climate <- .climate_transformer(x = x, climate = raster)
 
   if (is.null(climate)) {
     if (verbose) {
@@ -266,6 +253,26 @@ get_climate <- function(
     cli::cli_abort("Climate raster must be a {.cls SpatRaster}.")
   }
 
+  # --- Vectorize climate ---
+  names(climate) <- "code"
+  climate_sf <- terra::as.polygons(climate, dissolve = TRUE, na.rm = TRUE) |>
+    sf::st_as_sf()
+
+  # --- Intersection ---
+  climate_sf <- suppressWarnings(
+    climate_sf |>
+      sf::st_transform(sf::st_crs(x)) |>
+      sf::st_intersection(
+        x |> sf::st_geometry() |> sf::st_union()
+      ) |>
+      sf::st_collection_extract("POLYGON")|>
+      sf::st_cast("POLYGON", warn = FALSE)
+  )
+
+  if (!nrow(climate_sf)) {
+    return(NULL)
+  }
+
   # --- Define climate typology ---
   climate_types <- data.frame(
     code = 1:9,
@@ -281,39 +288,15 @@ get_climate <- function(
       "non class\u00E9"
     ),
     hex_color = c(
-      "#10469B",
-      "#32BCE5",
-      "#A9E2F0",
-      "#60B69B",
-      "#299B35",
-      "#B4D000",
-      "#FF9900",
-      "#FF0000",
-      "#D9D9D9"
+      "#10469B", "#32BCE5", "#A9E2F0",
+      "#60B69B", "#299B35", "#B4D000",
+      "#FF9900", "#FF0000", "#D9D9D9"
     )
   )
 
-  # --- Vectorize climate ---
-  names(climate) <- "code"
-
-  climate_sf <- terra::as.polygons(
-    climate,
-    dissolve = TRUE,
-    na.rm = TRUE
-  ) |>
-    sf::st_as_sf()
-
-  if (!nrow(climate_sf) > 0 || !"code" %in% names(climate_sf)) {
-    cli::cli_abort("Vectorization failed")
-  }
-
-  climate_sf$code <- as.integer(climate_sf$code)
-
   # --- Assign climate attributes ---
-  climate_index <- match(
-    climate_sf$code,
-    climate_types$code
-  )
+  climate_sf$code <- as.integer(climate_sf$code)
+  climate_index <- match(climate_sf$code, climate_types$code)
 
   if (anyNA(climate_index)) {
     cli::cli_abort(
@@ -323,22 +306,6 @@ get_climate <- function(
 
   climate_sf$label <- climate_types$label[climate_index]
   climate_sf$hex_color <- climate_types$hex_color[climate_index]
-
-  # --- Intersection ---
-  climate_sf <- suppressWarnings(
-    climate_sf |>
-      sf::st_transform(sf::st_crs(x)) |>
-      sf::st_intersection(
-        x |> sf::st_geometry() |> sf::st_union()
-      ) |>
-      sf::st_collection_extract("POLYGON") # |>
-      # sf::st_cast("MULTIPOLYGON") |>
-      # sf::st_cast("POLYGON")
-  )
-
-  if (!nrow(climate_sf)) {
-    return(NULL)
-  }
 
   return(climate_sf)
 }
