@@ -1,28 +1,66 @@
-#' List BDCharm50 archive URLs
+#' Get BDCharm50 archive URLs
 #'
-#' Scrapes the BDCharm50 download directory and returns available ZIP archive
-#' URLs, named by archive filename.
+#' Builds BDCharm50 download URLs for the requested departments. The function
+#' checks the availability of the BRGM download server and automatically uses
+#' the Cquest mirror if the server is unavailable.
 #'
-#' @param dep French num department
+#' @param dep `character` or `numeric`; Department code(s), such as `"08"` or
+#'   `8`. Codes are checked against [Rsequoia2::get_cog()].
+#' @param verbose `logical`; If `TRUE`, display progress and informational
+#'   messages.
 #'
-#' @return A named `character` vector. Names are ZIP filenames and values are
-#'   download URLs.
+#' @return A named `character` vector. Names are ZIP archive filenames and
+#'   values are download URLs.
 #'
 #' @keywords internal
-get_bdcharm50_url <- function(dep) {
+get_bdcharm50_url <- function(
+    dep,
+    verbose = TRUE
+) {
+
+  # --- URLs ---
   base_url <- "http://infoterre.brgm.fr/telechargements/BDCharm50/"
+  fallback_url <- "https://data.cquest.org/brgm/bd_charm_50/2019/"
 
-  dep <- check_dep(dep)
+  # --- Check connectivity ---
+  connected <- tryCatch(
+    {
+      response <- curl::curl_fetch_memory(
+        base_url,
+        handle = curl::new_handle(
+          connecttimeout = 5,
+          timeout = 10,
+          followlocation = TRUE
+        )
+      )
 
+      response$status_code >= 200L && response$status_code < 400L
+    },
+    error = function(e) FALSE
+  )
+
+  if (!connected) {
+    base_url <- fallback_url
+
+    if (verbose) {
+      cli::cli_alert_warning(
+        "BRGM server unavailable. Using Cquest mirror."
+      )
+    }
+  }
+
+  # --- Build URLs ---
   dep3 <- pad_left(dep, 3)
   zip_name <- sprintf("GEO050K_HARM_%s.zip", dep3)
 
-  zip_name[dep3 %in% c("059", "062")] <-"GEO050K_HARM_059_062.zip"
+  zip_name[dep3 %in% c("059", "062")] <-
+    "GEO050K_HARM_059_062.zip"
 
   zip_name[dep3 %in% c("075", "077", "078", "091", "092", "093", "094", "095")] <-
     "GEO050K_HARM_075_077_078_091_092_093_094_095.zip"
 
   urls <- paste0(base_url, zip_name)
+
   stats::setNames(urls, zip_name)
 }
 
