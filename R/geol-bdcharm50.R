@@ -23,28 +23,28 @@ get_bdcharm50_url <- function(
   fallback_url <- "https://data.cquest.org/brgm/bd_charm_50/2019/"
 
   # --- Check connectivity ---
-  connected <- tryCatch(
+  is_available <- tryCatch(
     {
       response <- curl::curl_fetch_memory(
         base_url,
         handle = curl::new_handle(
           connecttimeout = 5,
           timeout = 10,
-          followlocation = TRUE
+          followlocation = TRUE,
+          failonerror = TRUE
         )
       )
-
-      response$status_code >= 200L && response$status_code < 400L
+      TRUE
     },
     error = function(e) FALSE
   )
 
-  if (!connected) {
+  if (!is_available) {
     base_url <- fallback_url
 
     if (verbose) {
       cli::cli_alert_warning(
-        "BRGM server unavailable. Using Cquest mirror."
+        "BRGM server unavailable. Using Cquest mirror instead."
       )
     }
   }
@@ -53,8 +53,7 @@ get_bdcharm50_url <- function(
   dep3 <- pad_left(dep, 3)
   zip_name <- sprintf("GEO050K_HARM_%s.zip", dep3)
 
-  zip_name[dep3 %in% c("059", "062")] <-
-    "GEO050K_HARM_059_062.zip"
+  zip_name[dep3 %in% c("059", "062")] <- "GEO050K_HARM_059_062.zip"
 
   zip_name[dep3 %in% c("075", "077", "078", "091", "092", "093", "094", "095")] <-
     "GEO050K_HARM_075_077_078_091_092_093_094_095.zip"
