@@ -58,7 +58,7 @@
   pattern <- paste0(
     "(?s)UTS n\u00B0\\s*\\d+\\s*\\(\\s*\\d+\\s*%\\s*\\)",
     "\\s*:.*?",
-    "(?=UTS n°\\s*\\d+\\s*\\(|$)"
+    "(?=UTS n\u00B0\\s*\\d+\\s*\\(|$)"
   )
 
   blocks <- regmatches(
