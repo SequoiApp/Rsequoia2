@@ -261,7 +261,7 @@ get_pedology_pdf <- function(
   )
 
   get_pedology_pdf(
-    id_ucs = pedology$id_ucs,
+    token_ucs = pedology$token_ucs,
     dirname = dirname(path),
     verbose = verbose
   )
