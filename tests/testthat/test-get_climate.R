@@ -56,28 +56,29 @@ test_that("get_climate() reads and filters climate data", {
   )
 
   expect_true(tracker$called)
-  expect_s4_class(out, "SpatRaster")
-  expect_equal(terra::nlyr(out), 1L)
-  expect_true(any(!is.na(terra::values(out))))
-  expect_true(
-    terra::xmax(terra::ext(out)) <= 20
-  )
-  expect_true(
-    terra::ymax(terra::ext(out)) <= 20
+  expect_s3_class(out, "sf")
+  expect_true(all(c("code", "label", "hex_color") %in% names(out)))
+  expect_true(nrow(out) > 0)
+  expect_true(all(out$code %in% 1:9))
+  expect_true(all(!is.na(out$label)))
+  expect_true(all(!is.na(out$hex_color)))
+
+  expect_equal(
+    unique(out$label[out$code == 4]),
+    "Climat oc\u00E9anique alt\u00E9r\u00E9"
   )
 
-  climate_levels <- terra::levels(out)[[1]]
+  expect_equal(
+    unique(out$label[out$code == 8]),
+    "Climat m\u00E9diterran\u00E9en"
+  )
 
-  expect_named(climate_levels, c("value", "label"))
-  expect_equal(nrow(climate_levels), 9L)
-  expect_equal(
-    climate_levels$label[1],
-    "climat de montagne"
-  )
-  expect_equal(
-    climate_levels$label[9],
-    "non class\u00E9"
-  )
+  bbox <- sf::st_bbox(out)
+
+  expect_true(bbox["xmin"] >= 0)
+  expect_true(bbox["ymin"] >= 0)
+  expect_true(bbox["xmax"] <= 20)
+  expect_true(bbox["ymax"] <= 20)
 })
 
 test_that("get_climate() forwards download arguments", {
@@ -141,7 +142,6 @@ test_that("get_climate() forwards download arguments", {
   expect_true(tracker$overwrite)
   expect_false(tracker$verbose)
 })
-
 
 test_that("get_climate() requires positive buffer for points and lines", {
 
