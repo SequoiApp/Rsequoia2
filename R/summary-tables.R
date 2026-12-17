@@ -561,7 +561,7 @@ build_summary_road <- function(ua, dirname) {
 }
 
 # MNT ----
-build_summary_mnt <- function(pf, dirname) {
+build_summary_mnt <- function(sspf, dirname) {
   mnt <- tryCatch(
     seq_read("r.alt.mnt.lidar", dirname = dirname, verbose = FALSE),
     error = \(e) tryCatch(
@@ -570,11 +570,11 @@ build_summary_mnt <- function(pf, dirname) {
     )
   )
 
-  pf_field <- seq_field("pcl_code")$name
+  sspf_field <- seq_field("mgmt_code")$name
   fun <- list(mean = mean, min = min, max = max)
 
-  tbl <- Reduce(
-    function(x, y) merge(x, y, by = pf_field),
+  mnt_by_sspf <- Reduce(
+    function(x, y) merge(x, y, by = sspf_field),
     lapply(
       names(fun),
       function(x) {
@@ -582,7 +582,7 @@ build_summary_mnt <- function(pf, dirname) {
         names(r) <- paste0("ALTITUDE_", toupper(x))
 
         as.data.frame(
-          terra::extract(r, pf[pf_field], fun[[x]], na.rm = TRUE, bind = TRUE, ID = FALSE)
+          terra::extract(r, sspf[sspf_field], fun[[x]], na.rm = TRUE, bind = TRUE, ID = FALSE)
         )
       }
     )
@@ -590,11 +590,11 @@ build_summary_mnt <- function(pf, dirname) {
 
   tot <- c(text = "TOTAL", rep("average", 3))
 
-  list(table = tbl, total_row = tot)
+  list(table = mnt_by_sspf, total_row = tot)
 }
 
 # MNH ----
-build_summary_mnh <- function(pf, dirname) {
+build_summary_mnh <- function(sspf, dirname) {
   mnh <- tryCatch(
     seq_read("r.alt.mnh.lidar", dirname = dirname, verbose = FALSE),
     error = \(e) tryCatch(
@@ -603,11 +603,11 @@ build_summary_mnh <- function(pf, dirname) {
     )
   )
 
-  pf_field <- seq_field("pcl_code")$name
+  sspf_field <- seq_field("mgmt_code")$name
   fun <- list(mean = mean, min = min, max = max)
 
-  mnh_by_pf <- Reduce(
-    function(x, y) merge(x, y, by = pf_field),
+  mnh_by_sspf <- Reduce(
+    function(x, y) merge(x, y, by = sspf_field),
     lapply(
       names(fun),
       function(x) {
@@ -615,7 +615,7 @@ build_summary_mnh <- function(pf, dirname) {
         names(r) <- paste0("H_", toupper(x))
 
         as.data.frame(
-          terra::extract(r, pf[pf_field], fun[[x]], na.rm = TRUE, bind = TRUE, ID = FALSE)
+          terra::extract(r, sspf[sspf_field], fun[[x]], na.rm = TRUE, bind = TRUE, ID = FALSE)
         )
       }
     )
@@ -623,14 +623,14 @@ build_summary_mnh <- function(pf, dirname) {
 
   tot <- c(text = "TOTAL", rep("average", 3))
 
-  list(table = mnh_by_pf, total_row = tot)
+  list(table = mnh_by_sspf, total_row = tot)
 }
 
 # EXPO ----
-build_summary_expo <- function(pf, dirname) {
+build_summary_expo <- function(sspf, dirname) {
   expo <- seq_read("r.alt.expo", dirname = dirname)
 
-  pf_field <- seq_field("pcl_code")$name
+  sspf_field <- seq_field("mgmt_code")$name
 
   m <- matrix(c(
     0,   45,  1, # Nord
@@ -644,7 +644,7 @@ build_summary_expo <- function(pf, dirname) {
   classes <- c("NORD", "EST", "SUD", "OUEST")
   levels(expo_class) <- data.frame(value = 1:4, exposition = classes)
 
-  freq <- terra::extract(expo_class, pf, "table", ID = TRUE, wide = FALSE)
+  freq <- terra::extract(expo_class, sspf, "table", ID = TRUE, wide = FALSE)
   freq <- stats::xtabs(count ~ ID + exposition, data = freq) |>
     as.data.frame.matrix()
 
@@ -656,24 +656,24 @@ build_summary_expo <- function(pf, dirname) {
   pct <- freq / rs * 100
   pct[rs == 0, ] <- NA_real_
 
-  expo_by_pf <- cbind(
-    sf::st_drop_geometry(pf[pf_field]),
+  expo_by_sspf <- cbind(
+    sf::st_drop_geometry(sspf[sspf_field]),
     setNames(pct, paste0("%_", names(freq)))
   )
 
-  expo_by_pf$EXPO_MAJ <- classes[max.col(freq, ties.method = "first")]
-  expo_by_pf$EXPO_MAJ[rs == 0] <- NA_character_
+  expo_by_sspf$EXPO_MAJ <- classes[max.col(freq, ties.method = "first")]
+  expo_by_sspf$EXPO_MAJ[rs == 0] <- NA_character_
 
   tot <- c(text = "TOTAL", rep("average", 4), "none")
 
-  list(table = expo_by_pf, total_row = tot)
+  list(table = expo_by_sspf, total_row = tot)
 }
 
 # PENTE ----
-build_summary_pente <- function(pf, dirname) {
+build_summary_pente <- function(sspf, dirname) {
   pente <- seq_read("r.alt.pente", dirname = dirname)
 
-  pf_field <- seq_field("pcl_code")$name
+  sspf_field <- seq_field("mgmt_code")$name
 
   m <- matrix(c(
     -Inf, 10, 1,
@@ -686,7 +686,7 @@ build_summary_pente <- function(pf, dirname) {
 
   levels(pente_class) <- data.frame(value = 1:3, pentes = classes)
 
-  freq <- terra::extract(pente_class, pf, "table", ID = TRUE, wide = FALSE)
+  freq <- terra::extract(pente_class, sspf, "table", ID = TRUE, wide = FALSE)
   freq <- stats::xtabs(count ~ ID + pentes, data = freq) |>
     as.data.frame.matrix()
 
@@ -700,15 +700,15 @@ build_summary_pente <- function(pf, dirname) {
   pct <- freq / rs * 100
   pct[rs == 0, ] <- NA_real_
 
-  pente_by_pf <- cbind(
-    sf::st_drop_geometry(pf[pf_field]),
+  pente_by_sspf <- cbind(
+    sf::st_drop_geometry(sspf[sspf_field]),
     setNames(pct, paste0("% ", names(freq)))
   )
 
-  pente_by_pf$PENTE_MAJ <- names(freq)[max.col(freq, ties.method = "first")]
-  pente_by_pf$PENTE_MAJ[rs == 0] <- NA_character_
+  pente_by_sspf$PENTE_MAJ <- names(freq)[max.col(freq, ties.method = "first")]
+  pente_by_sspf$PENTE_MAJ[rs == 0] <- NA_character_
 
   tot <- c(text = "TOTAL", rep("average", length(classes)), "none")
 
-  list(table = pente_by_pf, total_row = tot)
+  list(table = pente_by_sspf, total_row = tot)
 }

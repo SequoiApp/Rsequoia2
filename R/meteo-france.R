@@ -11,11 +11,23 @@
 #' @return An `sf` object containing the nearest meteorological stations.
 #'
 #' @export
-mf_get_nearest_station <- function(x, n = 1, verbose = TRUE){
+mf_get_nearest_station <- function(x, n = 1, verbose = TRUE) {
   stations_url <- "https://www.data.gouv.fr/api/1/datasets/r/596f6898-3698-4aca-add4-49f38de03009"
 
+  tmp <- tempfile()
+  on.exit(unlink(tmp), add = TRUE)
+
   if (verbose) cli::cli_alert_info("Downloading meteorological station dataset...")
-  stations <- sf::read_sf(stations_url) |> sf::st_transform(sf::st_crs(x))
+
+  curl::curl_download(
+    stations_url,
+    tmp,
+    quiet = TRUE,
+    handle = curl::new_handle(ipresolve = 1L)
+  )
+
+  stations <- sf::read_sf(tmp) |>
+    sf::st_transform(sf::st_crs(x))
 
   pt <- sf::st_centroid(sf::st_union(x)) |> suppressWarnings()
   dist <- units::set_units(sf::st_distance(pt, stations), "km")
