@@ -4,7 +4,7 @@
 \alias{seq_parcels}
 \title{Create \emph{PF} and \emph{SSPF} object from \emph{UA} for a Sequoia project}
 \usage{
-seq_parcels(dirname = ".", verbose = FALSE, overwrite = FALSE)
+seq_parcels(dirname = ".", verbose = TRUE, overwrite = FALSE)
 }
 \arguments{
 \item{dirname}{\code{character}; Path to the Sequoia project directory.
