@@ -1,4 +1,5 @@
 # Rsequoia2 (development version)
+- If not all ua inside an ug can be autocorrected, user is force to do it manually
 
 ## v0.0.12
 - Refactor menu with new "free mode" (any gis file)

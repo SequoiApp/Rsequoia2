@@ -176,11 +176,12 @@ ua_clean_ug <- function(ua, atol = 0.20, rtol = 0.10, verbose = FALSE) {
     main_id <- names(which.max(s_by_desc))
     main_row <- match(main_id, desc_id)
 
-    # Rows that should be corrected
-    to_fix <- (s <= atol | s <= rtol * max(s_by_desc)) &
-      desc_id != main_id
+    # Rows with a different description
+    to_fix <- desc_id != main_id
 
-    if (!any(to_fix)) {
+    # Only correct if all these rows meet the thresholds
+    if (!any(to_fix) ||
+        !all(s[to_fix] <= atol | s[to_fix] <= rtol * max(s_by_desc))) {
       return(df)
     }
 
