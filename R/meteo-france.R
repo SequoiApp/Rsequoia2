@@ -19,18 +19,11 @@ mf_get_nearest_station <- function(x, n = 1, verbose = TRUE) {
 
   if (verbose) cli::cli_alert_info("Downloading meteorological station dataset...")
 
-  tryCatch(
-    curl::curl_download(stations_url, tmp, quiet = !verbose),
-    error = function(e) {
-      if (verbose) cli::cli_alert_warning("Download failed. Retrying with IPv4...")
-
-      curl::curl_download(
-        stations_url,
-        tmp,
-        quiet = !verbose,
-        handle = curl::new_handle(ipresolve = 1L)
-      )
-    }
+  curl::curl_download(
+    stations_url,
+    tmp,
+    quiet = TRUE,
+    handle = curl::new_handle(ipresolve = 1L)
   )
 
   stations <- sf::read_sf(tmp) |>
