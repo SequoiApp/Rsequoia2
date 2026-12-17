@@ -129,7 +129,7 @@ ua_to_sspf <- function(ua){
 #' polygon and line layers.
 #'
 #' @export
-seq_parcels <- function(dirname = ".", verbose = FALSE, overwrite = FALSE){
+seq_parcels <- function(dirname = ".", verbose = TRUE, overwrite = FALSE){
   # tiny helper ----
   seq_write2 <- function(x, key, id) {
     seq_write(x, key, dirname = dirname, id = id, verbose = verbose, overwrite = overwrite)
