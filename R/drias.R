@@ -125,9 +125,18 @@ drias_read_table <- function(txt) {
     cli::cli_abort("No colname line starting with '# Point;' found.")
   }
 
-  colnames <- strsplit(sub("^#\\s*", "", lines[header_idx]), ";")[[1]] |>
+  colnames <- strsplit(sub("^#\\s*", "", lines[header_idx]), ";")[[1]]
+  repaired <- iconv(colnames, from = "UTF-8", to = "CP1252")
+  to_fix <- !is.na(repaired) & validUTF8(repaired)
+
+  Encoding(repaired) <- "UTF-8"
+  colnames[to_fix] <- repaired[to_fix]
+
+  # Normalize column names
+  colnames <- colnames |>
     iconv(from = "UTF-8", to = "ASCII//TRANSLIT") |>
     toupper()
+
   names(drias) <- colnames
 
   # Format drias ----
