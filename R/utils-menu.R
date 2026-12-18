@@ -104,9 +104,8 @@ seq_select <- function(
 
 #' Run a menu action safely
 #'
-#' Executes a menu action while catching errors and warnings. Errors are printed
-#' with `cli::cli_alert_danger()`; warning formatting is preserved with
-#' `cli::cli_verbatim()`.
+#' Preserves formatting for warnings and errors that already have a CLI error
+#' bullet. Displays other errors with `cli::cli_alert_danger()`.
 #'
 #' @param action A function to execute.
 #'
@@ -120,7 +119,11 @@ seq_run_action <- function(action) {
       action(),
       error = function(e) {
         message <- conditionMessage(e)
-        cli::cli_alert_danger("{message}")
+        if (startsWith(cli::ansi_strip(message), paste0(cli::symbol$cross, " "))) {
+          cli::cli_verbatim(message)
+        } else {
+          cli::cli_alert_danger("{message}")
+        }
         invisible(NULL)
       }
     ),

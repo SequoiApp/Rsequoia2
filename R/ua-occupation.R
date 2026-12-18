@@ -139,14 +139,16 @@ ua_to_occupation <- function(ua, verbose = TRUE) {
   if (all(is.na(ua[[is_dgd]]))) {
     cli::cli_abort(c(
       "x" = "Failed to generate occupation layer from UA.",
-      "!" = "Field {.field {is_dgd}} in UA is missing or is empty."
+      "!" = "Field {.field {is_dgd}} in UA is missing or is empty.",
+      "i" = "Please populate this field before running this step."
     ))
   }
 
   if (all(is.na(ua[[is_wooded]]))) {
     cli::cli_abort(c(
       "x" = "Failed to generate occupation layer from UA.",
-      "!" = "Field {.field {is_wooded}} in UA is missing or is empty."
+      "!" = "Field {.field {is_wooded}} in UA is missing or is empty.",
+      "i" = "Please populate this field before running this step."
     ))
   }
 
