@@ -101,7 +101,6 @@ v.mnhn.inpg.poly:       { name: "MNHN_INPG_poly",       ext: "gpkg"}
 v.mnhn.ospar.poly:      { name: "MNHN_OSPAR_poly",      ext: "gpkg"}
 v.mnhn.pgsf.poly:       { name: "MNHN_PGSF_poly",       ext: "gpkg"}
 v.mnhn.pn.poly:         { name: "MNHN_PN_poly",         ext: "gpkg"}
-v.mnhn.pn2.poly:        { name: "MNHN_PN2_poly",        ext: "gpkg"}
 v.mnhn.pnm.poly:        { name: "MNHN_PNM_poly",        ext: "gpkg"}
 v.mnhn.pprnn.poly:      { name: "MNHN_PPRNN_poly",      ext: "gpkg"}
 v.mnhn.pnr.poly:        { name: "MNHN_PNR_poly",        ext: "gpkg"}
@@ -121,8 +120,10 @@ v.mnhn.znieff1.poly:    { name: "MNHN_ZNIEFF1_poly",    ext: "gpkg"}
 v.mnhn.znieffmer1.poly: { name: "MNHN_ZNIEFFMER1_poly", ext: "gpkg"}
 v.mnhn.znieff2.poly:    { name: "MNHN_ZNIEFF2_poly",    ext: "gpkg"}
 v.mnhn.znieffmer2.poly: { name: "MNHN_ZNIEFFMER2_poly", ext: "gpkg"}
+v.mnhn.rb2.poly:        { name: "MNHN_RB2_poly",        ext: "gpkg"}
 v.mnhn.zpr.poly:        { name: "MNHN_ZPR_poly",        ext: "gpkg"}
 v.mnhn.zps.poly:        { name: "MNHN_ZPS_poly",        ext: "gpkg"}
+v.mnhn.carth.poly:      { name: "MNHN_CARTH_poly",      ext: "gpkg"}
 
 # TOPONYME
 v.toponyme.point: { name: "TOPONYME_point", ext: "gpkg" }
