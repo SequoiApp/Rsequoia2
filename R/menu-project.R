@@ -43,10 +43,9 @@ menu_sequoia <- function(state = seq_menu_state()) {
       return(invisible(FALSE))
     }
 
-    try(seq_boundaries(path, overwrite = overwrite, verbose = TRUE))
-    try(seq_parcels(path, overwrite = overwrite, verbose = TRUE))
-    try(seq_occupation(path, overwrite = overwrite, verbose = TRUE))
-    try(seq_ame(path, overwrite = overwrite, verbose = TRUE))
+    for (step in list(seq_boundaries, seq_parcels, seq_occupation, seq_ame)) {
+      seq_run_action(function() step(path, overwrite = overwrite, verbose = TRUE))
+    }
 
     invisible(TRUE)
   }
