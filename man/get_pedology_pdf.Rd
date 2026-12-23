@@ -2,7 +2,7 @@
 % Please edit documentation in R/pedology.R
 \name{get_pedology_pdf}
 \alias{get_pedology_pdf}
-\title{Download pedology PDF reports from INRA soil maps}
+\title{Download pedology PDF reports from GISSOL}
 \usage{
 get_pedology_pdf(token_ucs, dirname, verbose = TRUE)
 }
@@ -17,9 +17,8 @@ messages.}
 }
 \value{
 Invisibly returns a named character vector containing the paths to
-successfully downloaded PDF files, named after their filenames
-without extensions. Returns an empty character vector if all
-downloads fail.
+retrieved PDF files, named after their filenames (including extensions).
+Returns an empty character vector if no files are retrieved.
 }
 \description{
 Downloads pedological PDF documents associated with UCS identifiers
@@ -33,8 +32,9 @@ The filename is extracted from the HTTP \code{Content-Disposition} header
 returned by the server. Downloaded files are saved in \code{dirname} using
 their original filenames.
 
-Existing files with matching names are overwritten. Failed downloads
-generate warnings without interrupting the remaining downloads.
+Existing files with matching names are kept and are not overwritten.
+Failed downloads and missing filename information generate warnings
+without interrupting the remaining downloads.
 
 All user feedback is handled via the \code{cli} package and can be silenced
 by setting \code{verbose = FALSE}.

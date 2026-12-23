@@ -14,12 +14,13 @@ An \code{sf} object containing pedology polygon features
 intersecting the input geometry, with additional surface fields.
 }
 \description{
-Retrieves pedological polygon features from the INRA soil map
+Retrieves pedological polygon features from the INRAE soil map
 intersecting an area of interest and computes surface attributes.
 }
 \details{
 The function retrieves pedology polygon features from the
-\code{INRA.CARTE.SOLS:geoportail_vf} layer intersecting the input geometry \code{x}.
+\code{INRAE_CARTE-SOLS:sols_dominants_france_metropolitaine} layer intersecting
+the input geometry \code{x}.
 The resulting geometries are intersected with \code{x}, cast to polygons,
 and surface attributes are computed using \code{ua_generate_area()}.
 }
