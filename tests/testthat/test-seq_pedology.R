@@ -21,7 +21,11 @@ test_that("seq_pedology() returns valid sf", {
 
     called <- 0
     local_mocked_bindings(
-      get_pedology = function(...) Rsequoia2:::seq_poly,
+      get_pedology = function(...) {
+        x <- Rsequoia2:::seq_poly
+        x$token_ucs <- c("token_1", "token_2", "token_3")
+        x
+      },
       get_pedology_pdf = function(...) called <<- called + 1,
     )
 
@@ -88,8 +92,12 @@ test_that("seq_pedology() saves pedology PDFs in same directory as pedology laye
     tracker <- list(dirname = NULL)
 
     local_mocked_bindings(
-      get_pedology = function(...) Rsequoia2:::seq_poly,
-      get_pedology_pdf = function(id_ucs, dirname, ...) {
+      get_pedology = function(...) {
+        x <- Rsequoia2:::seq_poly
+        x$token_ucs <- c("token_1", "token_2", "token_3")
+        x
+      },
+      get_pedology_pdf = function(token_ucs, dirname, ...) {
         tracker$dirname <<- dirname
       }
     )
