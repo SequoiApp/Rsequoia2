@@ -2,13 +2,13 @@
 % Please edit documentation in R/pedology.R
 \name{get_pedology_pdf}
 \alias{get_pedology_pdf}
-\title{Download pedology PDF reports from INRA soil maps}
+\title{Download pedology PDF reports from GISSOL}
 \usage{
-get_pedology_pdf(id_ucs, dirname, verbose = TRUE)
+get_pedology_pdf(token_ucs, dirname, verbose = TRUE)
 }
 \arguments{
-\item{id_ucs}{\code{character} used to identify pedology reports.
-It can be got by using \code{get_pedology()$id_ucs}.}
+\item{token_ucs}{\code{character}; Unique download tokens associated with
+UCS identifiers. Tokens can be obtained from \code{get_pedology()}.}
 
 \item{dirname}{\code{character}; Output directory for downloaded PDF files.}
 
@@ -16,21 +16,28 @@ It can be got by using \code{get_pedology()$id_ucs}.}
 messages.}
 }
 \value{
-Invisibly returns the normalized path to \code{out_dir}. Returns
-\code{NULL} invisibly if no valid \code{id_ucs} is found.
+Invisibly returns a named character vector containing the paths to
+retrieved PDF files, named after their filenames (including extensions).
+Returns an empty character vector if no files are retrieved.
 }
 \description{
 Downloads pedological PDF documents associated with UCS identifiers
-from the INRA soil map repository.
+from the GISSOL repository using their download tokens.
 }
 \details{
-The function needs unique UCS identifiers typically got from the \code{id_ucs}
-field of \code{pedology}, builds download URLs pointing to the INRA
-soil map repository, and downloads the corresponding PDF documents.
+The function constructs download URLs by appending each token to the
+GISSOL download endpoint (\verb{https://downloads.gissol.fr/d/}).
 
-Existing files are skipped unless \code{overwrite = TRUE}. All user
-feedback is handled via the \code{cli} package and can be silenced by
-setting \code{verbose = FALSE}.
+The filename is extracted from the HTTP \code{Content-Disposition} header
+returned by the server. Downloaded files are saved in \code{dirname} using
+their original filenames.
+
+Existing files with matching names are kept and are not overwritten.
+Failed downloads and missing filename information generate warnings
+without interrupting the remaining downloads.
+
+All user feedback is handled via the \code{cli} package and can be silenced
+by setting \code{verbose = FALSE}.
 }
 \seealso{
 \code{\link[=get_pedology]{get_pedology()}}

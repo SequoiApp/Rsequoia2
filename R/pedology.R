@@ -1,6 +1,6 @@
 #' Retrieve pedology polygon features around an area
 #'
-#' Retrieves pedological polygon features from the INRA soil map
+#' Retrieves pedological polygon features from the INRAE soil map
 #' intersecting an area of interest and computes surface attributes.
 #'
 #' @param x An `sf` object defining the input area of interest.
@@ -10,7 +10,8 @@
 #'
 #' @details
 #' The function retrieves pedology polygon features from the
-#' `INRA.CARTE.SOLS:geoportail_vf` layer intersecting the input geometry `x`.
+#' `INRAE_CARTE-SOLS:sols_dominants_france_metropolitaine` layer intersecting
+#' the input geometry `x`.
 #' The resulting geometries are intersected with `x`, cast to polygons,
 #' and surface attributes are computed using `ua_generate_area()`.
 #'
@@ -31,7 +32,7 @@ get_pedology <- function(x) {
   # retrieve toponymic point
   pedology <- happign::get_wfs(
     x,
-    "INRA.CARTE.SOLS:geoportail_vf",
+    "INRAE_CARTE-SOLS:sols_dominants_france_metropolitaine",
     predicate = happign::intersects(),
     verbose = FALSE)
 
@@ -44,80 +45,139 @@ get_pedology <- function(x) {
   return(invisible(pedology))
 }
 
-#' Download pedology PDF reports from INRA soil maps
+
+#' Download pedology PDF reports from GISSOL
 #'
 #' Downloads pedological PDF documents associated with UCS identifiers
-#' from the INRA soil map repository.
+#' from the GISSOL repository using their download tokens.
 #'
-#' @param id_ucs `character` used to identify pedology reports.
-#'   It can be got by using `get_pedology()$id_ucs`.
+#' @param token_ucs `character`; Unique download tokens associated with
+#'   UCS identifiers. Tokens can be obtained from `get_pedology()`.
 #' @param dirname `character`; Output directory for downloaded PDF files.
 #' @param verbose `logical`; If `TRUE`, display progress and informational
 #'   messages.
 #'
 #' @return
-#' Invisibly returns the normalized path to `out_dir`. Returns
-#' `NULL` invisibly if no valid `id_ucs` is found.
+#' Invisibly returns a named character vector containing the paths to
+#' retrieved PDF files, named after their filenames (including extensions).
+#' Returns an empty character vector if no files are retrieved.
 #'
 #' @details
-#' The function needs unique UCS identifiers typically got from the `id_ucs`
-#' field of `pedology`, builds download URLs pointing to the INRA
-#' soil map repository, and downloads the corresponding PDF documents.
+#' The function constructs download URLs by appending each token to the
+#' GISSOL download endpoint (`https://downloads.gissol.fr/d/`).
 #'
-#' Existing files are skipped unless `overwrite = TRUE`. All user
-#' feedback is handled via the `cli` package and can be silenced by
-#' setting `verbose = FALSE`.
+#' The filename is extracted from the HTTP `Content-Disposition` header
+#' returned by the server. Downloaded files are saved in `dirname` using
+#' their original filenames.
+#'
+#' Existing files with matching names are kept and are not overwritten.
+#' Failed downloads and missing filename information generate warnings
+#' without interrupting the remaining downloads.
+#'
+#' All user feedback is handled via the `cli` package and can be silenced
+#' by setting `verbose = FALSE`.
 #'
 #' @seealso [get_pedology()]
 #'
 #' @export
 get_pedology_pdf <- function(
-    id_ucs,
+    token_ucs,
     dirname,
     verbose = TRUE
-) {
+){
 
-  id_ucs <- unique(id_ucs)
+  # --- Validate arguments ---
+  token_ucs <- unique(token_ucs)
+  token_ucs <- token_ucs[!is.na(token_ucs)]
 
-  if (!length(id_ucs)) {
-    cli::cli_abort("{.arg id_ucs} must be a non-empty vector.")
+  if (!length(token_ucs)) {
+    cli::cli_abort("{.arg token_ucs} must contain at least one token")
   }
 
-  if (anyNA(id_ucs)) {
-    cli::cli_abort("{.arg id_ucs} must not contain NA values.")
-  }
-
+  # --- Setup ---
   dir.create(dirname, recursive = TRUE, showWarnings = FALSE)
 
-  base_url <- "https://data.geopf.fr/annexes/ressources/INRA_carte_des_sols/INRA"
+  base_url <- "https://downloads.gissol.fr/d/"
 
-  paths <- c()
-  for (id in id_ucs) {
+  paths <- character()
 
-    filename <- sprintf("id_ucs_%s.pdf", id)
+  # --- Download and save PDF ---
+  for (token in token_ucs) {
 
-    url <- file.path(base_url, filename)
+    url <- paste0(base_url, token)
+
+    tmpfile <- tempfile(tmpdir = dirname, fileext = ".pdf")
+
+    # Download
+    response <- tryCatch(
+      curl::curl_fetch_disk(
+        url,
+        tmpfile,
+        handle = curl::new_handle(
+          followlocation = TRUE,
+          failonerror = TRUE
+        )
+      ),
+      error = function(e) NULL
+    )
+
+    if (is.null(response)) {
+      if (verbose) {
+        cli::cli_alert_warning(
+          "Download failed for UCS token {.val {token}}"
+        )
+      }
+      next
+    }
+
+    # Extract filename from response headers
+    headers <- curl::parse_headers_list(response$headers)
+    content_disposition <- headers[["content-disposition"]]
+
+    if (is.null(content_disposition)) {
+      unlink(tmpfile)
+      if (verbose) {
+        cli::cli_alert_warning(
+          "Missing Content-Disposition header for UCS token {.val {token}}"
+        )
+      }
+      next
+    }
+
+    filename <- sub('.*filename="([^"]+)".*', "\\1", content_disposition)
     filepath <- file.path(dirname, filename)
 
-    tryCatch(
-      {
-        curl::curl_download(url, filepath, quiet = TRUE)
-        paths <- c(paths, setNames(filepath, tools::file_path_sans_ext(filename)))
-        if (verbose){
-          cli::cli_alert("{.file {filename}} saved")
-        }
-      },
-      error = function(e) {
-        if (verbose) {
-          cli::cli_alert_warning("Failed to download {.file {filename}}")
-        }
+    # Keep existing files
+    if (file.exists(filepath)) {
+      unlink(tmpfile)
+      paths <- c(paths, filepath)
+      next
+    }
+
+    if (!file.rename(tmpfile, filepath)) {
+      unlink(tmpfile)
+
+      if (verbose) {
+        cli::cli_alert_warning(
+          "Could not save PDF {.file {filename}}."
+        )
       }
-    )
+
+      next
+    }
+
+    paths <- c(paths, filepath)
+
+    if (verbose) {
+      cli::cli_alert("{.file {filename}} saved")
+    }
+
   }
+
+  names(paths) <- basename(paths)
 
   return(invisible(paths))
 }
-
 
 #' Clip pedology data to an area
 #'
@@ -168,7 +228,8 @@ get_pedology_pdf <- function(
     dirname,
     id = NULL,
     verbose = TRUE,
-    overwrite = FALSE) {
+    overwrite = FALSE
+) {
 
   if (verbose) {
     cli::cli_h1("PEDOLOGY")
@@ -199,11 +260,17 @@ get_pedology_pdf <- function(
     overwrite = overwrite
   )
 
-  get_pedology_pdf(
-    id_ucs = pedology$id_ucs,
-    dirname = dirname(path),
-    verbose = verbose
-  )
+  if (!"token_ucs" %in% names(pedology)){
+    cli::cli_alert_warning(
+      "{.field token_ucs} field missed in {.arg pedology}!"
+    )
+  } else {
+    get_pedology_pdf(
+      token_ucs = pedology$token_ucs,
+      dirname = dirname(path),
+      verbose = verbose
+    )
+  }
 
   invisible(path)
 }
