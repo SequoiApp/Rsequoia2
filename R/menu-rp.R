@@ -13,7 +13,6 @@ menu_rp <- function(state) {
   path <- seq_get_path(state)
 
   identifiant <- readline("Choisir un IDENTIFIANT: ")
-  owner <- readline("Choisir un PROPRIETAIRE: ")
 
   files <- select_pdf_files(path, state)
 
@@ -22,18 +21,34 @@ menu_rp <- function(state) {
     return(invisible(NULL))
   }
 
-  rp <- lapply(files, parse_rp)
-  m <- do.call(rbind, lapply(rp, `[[`, "m"))
-  m_all <- do.call(rbind, lapply(rp, `[[`, "m_all"))
+  rp_detail <- do.call(rbind, lapply(files, rp_extract))
+  rp_detail[[seq_field("identifier")$name]] <- identifiant
+  rp_detail <- rp_detail[order(rp_detail[[seq_field("idu")$name]]), ]
 
-  m[[seq_field("identifier")$name]] <- identifiant
-  m[[seq_field("owner")$name]] <- owner
-  m <- seq_normalize(m, "parca")
+  m <- seq_normalize(rp_detail[rp_detail$TYPE == "main", ], "parca")
+
+  owner_field <- seq_field("owner")$name
+  owner <- paste(unique(m[[owner_field]]), collapse = " & ")
+  cli::cli_alert_info("Propri\u00E9taire extrait : ")
+  cli::cli_alert_info(owner)
+
+  answer <- readline(
+    cli::format_inline(
+      "Voulez-vous modifier le propri\u00E9taire ? [{.strong o/N}] "
+    )
+  )
+
+  yes <- tolower(trimws(answer)) %in% c("yes", "y", "oui", "o")
+  if (yes) {
+    owner <- readline("Choisir un PROPRIETAIRE: ")
+  }
+
+  m[[owner_field]] <- owner
 
   cli::cli_h2("Summary")
   cli::cli_bullets(c(
     "Nombre de parcelles: {nrow(m)}",
-    "Surface totale: {format(round(sum(m$SURF_CA), 2), nsmall = 2)} ha"
+    "Surface totale: {format(round(sum(m$SURF_CAD), 2), nsmall = 2)} ha"
   ))
 
   cli::cli_text("")
@@ -52,14 +67,6 @@ menu_rp <- function(state) {
     print(tmap::qtm(parca_geom))
   }
 
-  number <- seq_field("number")$name
-  section <- seq_field("section")$name
-  prefix <- seq_field("prefix")$name
-  insee <- seq_field("insee")$name
-
-  m <- m[order(m[[insee]], m[[prefix]], m[[section]], m[[number]]), ]
-  m_all <- m_all[order(m_all[[insee]], m_all[[prefix]], m_all[[section]], m_all[[number]]), ]
-
   seq_xlsx(
     MATRICE = m,
     filename = file.path(path, paste0(identifiant, "_matrice.xlsx")),
@@ -68,7 +75,7 @@ menu_rp <- function(state) {
   )
 
   seq_xlsx(
-    MATRICE_DETAIL = m_all,
+    MATRICE_DETAIL = rp_detail,
     filename = file.path(path, paste0(identifiant, "_matrice_detail.xlsx")),
     overwrite = FALSE,
     verbose = TRUE
