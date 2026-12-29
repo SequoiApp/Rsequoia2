@@ -1,4 +1,6 @@
 # Rsequoia2 (development version)
+- Simplified PDF Cadastral Matrice can be converted to `Rsequoia2` xlsx matrice
+- New "positionnal" parser for PDF Cadastral Matrice
 
 ## v0.0.12
 - Refactor menu with new "free mode" (any gis file)
