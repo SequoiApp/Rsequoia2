@@ -58,7 +58,7 @@ dep_name:
 com_code:
   name: "COM_CODE"
   libelle: "CODE COMMUNE"
-  alias: ["com"]
+  alias: ["com",  "com_num"]
   class: "character"
   definition: "Town INSEE code"
 

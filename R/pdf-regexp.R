@@ -312,8 +312,9 @@ parse_detail <- function(x) {
 
 #' Build a parsed row with the same columns as parse_main()/parse_detail()
 #' @noRd
-simple_row <- function(an, prefix, section, numero, lieu_dit,
-                       ha, a, ca, nature, type) {
+simple_row <- function(
+    an, prefix, section, numero, lieu_dit, ha, a, ca, nature, type
+  ){
   num <- \(v) if (is.na(v) || v == "") 0 else as.numeric(v)
   data.frame(
     an = an, prefix = prefix, section = section, numero = numero,
