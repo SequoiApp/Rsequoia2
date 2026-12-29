@@ -65,14 +65,13 @@ get_mnhn <- function(
     "apg" = "patrinat_apg:apg",
     "aplg" = "patrinat_aplg:aplg",
     "unesco" = "patrinat_bpm:Bien_patrimoine_mondial_UNESCO",
-    "cdl" = "patrinat_cdl:conservatoire_littoral",
+    "cdl" = "patrinat_cdl2:cdl",
     "geoparc" = "patrinat_geoparc:geoparc",
     "gsf" = "patrinat_gsf:gsf",
     "inpg" = "patrinat_inpg:inpg",
     "ospar" = "patrinat_ospar:pgsf",
     "pgsf" = "patrinat_pgsf:pgsf",
-    "pn" = "patrinat_pn:parc_national",
-    "pn2" = "patrinat_pn2:pn",
+    "pn" = "patrinat_pn2:pn",
     "pnm" = "patrinat_pnm:pnm",
     "pprnn" = "patrinat_pprnn:pprnn",
     "pnr" = "patrinat_pnr:pnr",
@@ -92,8 +91,10 @@ get_mnhn <- function(
     "znieffmer1" = "patrinat_znieff1_mer:znieff1_mer",
     "znieff2" = "patrinat_znieff2:znieff2",
     "znieffmer2" = "patrinat_znieff2_mer:znieff2_mer",
+    "rb2" = "patrinat_zpf:rb",
     "zpr" = "patrinat_zpr:zpr",
-    "zps" = "patrinat_zps:zps"
+    "zps" = "patrinat_zps:zps",
+    "carth" = "patrinat_carth:carth"
   )
 
   f <- happign::get_wfs(

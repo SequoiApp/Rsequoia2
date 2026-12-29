@@ -20,7 +20,8 @@ ua_to_ame <- function(ua, verbose = TRUE) {
   if (all(is.na(ua[[treatment]]))) {
     cli::cli_abort(c(
       "x" = "Failed to generate treatment layer from UA.",
-      "!" = "Field {.field {treatment}} in UA is missing or is empty."
+      "!" = "Field {.field {treatment}} in UA is missing or is empty.",
+      "i" = "Please populate this field before running this step."
     ))
   }
 

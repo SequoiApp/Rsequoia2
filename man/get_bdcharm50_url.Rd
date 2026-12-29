@@ -2,19 +2,24 @@
 % Please edit documentation in R/geol-bdcharm50.R
 \name{get_bdcharm50_url}
 \alias{get_bdcharm50_url}
-\title{List BDCharm50 archive URLs}
+\title{Get BDCharm50 archive URLs}
 \usage{
-get_bdcharm50_url(dep)
+get_bdcharm50_url(dep, verbose = TRUE)
 }
 \arguments{
-\item{dep}{French num department}
+\item{dep}{\code{character} or \code{numeric}; Department code(s), such as \code{"08"} or
+\code{8}. Codes are checked against \code{\link[=get_cog]{get_cog()}}.}
+
+\item{verbose}{\code{logical}; If \code{TRUE}, display progress and informational
+messages.}
 }
 \value{
-A named \code{character} vector. Names are ZIP filenames and values are
-download URLs.
+A named \code{character} vector. Names are ZIP archive filenames and
+values are download URLs.
 }
 \description{
-Scrapes the BDCharm50 download directory and returns available ZIP archive
-URLs, named by archive filename.
+Builds BDCharm50 download URLs for the requested departments. The function
+checks the availability of the BRGM download server and automatically uses
+the Cquest mirror if the server is unavailable.
 }
 \keyword{internal}

@@ -1,6 +1,9 @@
 # Rsequoia2 (development version)
 - Simplified PDF Cadastral Matrice can be converted to `Rsequoia2` xlsx matrice
 - New "positionnal" parser for PDF Cadastral Matrice
+- If not all ua inside an ug can be autocorrected, user is force to do it manually
+- In menu, continue UA aggregation even if an individual aggregation fails.
+- Remove superseded mnhn layer and add new one (carthagene, zpf_rb)
 
 ## v0.0.12
 - Refactor menu with new "free mode" (any gis file)
